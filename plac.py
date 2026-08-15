@@ -3,6 +3,17 @@ import pandas as pd
 import numpy as np
 import pickle
 from sklearn.preprocessing import StandardScaler,LabelEncoder
+from pymongo import MongoClient
+from pymongo.server_api import ServerApi
+from urllib.parse import quote_plus
+username = "chaturvedihimanshu120_db_user"
+password = quote_plus("mongo@123")
+
+uri = f"mongodb+srv://{username}:{password}@cluster0.wvystbi.mongodb.net/?appName=Cluster0"
+
+client = MongoClient(uri, server_api=ServerApi("1"))
+db = client["Student"]
+collection = db["student_preds"]
 
 
 def load_model():
@@ -11,7 +22,8 @@ def load_model():
     return model,scaler,le
 
 
-def preprocessing_input_data(data,scaler,le):
+def preprocessing_input_data(data, scaler, le):
+    data = data.copy()  # avoid mutating the caller's dict
     data["Extracurricular Activities"] = le.transform([data["Extracurricular Activities"]])[0]
     df = pd.DataFrame([data])
     df_transformed = scaler.transform(df)
@@ -42,8 +54,12 @@ def main():
 
         }
         prediction = predict_data(user_data)
-        st.success(f"Your Prediction Score is {prediction}")
+        st.success(f"Your Prediction Score is {prediction[0]}")
 
+        user_data["prediction"] = float(prediction[0])
+        # ensure no numpy types slip into Mongo
+        user_data = {k: (v.item() if isinstance(v, np.generic) else v) for k, v in user_data.items()}
+        collection.insert_one(user_data)
 
 
 if __name__=="__main__":
